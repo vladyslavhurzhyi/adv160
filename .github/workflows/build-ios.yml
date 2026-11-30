@@ -1,21 +1,29 @@
 name: Build ADV160 Link
+
 on:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - name: Download source
+        uses: actions/checkout@v4
+
       - name: Install XcodeGen
         run: brew install xcodegen
+
       - name: Build IPA
-        run: bash App/build-ipa.sh
-      - uses: actions/upload-artifact@v4
+        run: bash ADV160-Link-0.2/App/build-ipa.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
         with:
           name: ADV160-Link-unsigned
-          path: App/build/ADV160-Link-0.2-unsigned.ipa
+          path: ADV160-Link-0.2/App/build/ADV160-Link-0.2-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
