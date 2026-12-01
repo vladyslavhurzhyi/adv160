@@ -1,4 +1,4 @@
-name: Build ADV160 Link
+name: Build ADV160 Link IPA
 
 on:
   workflow_dispatch:
@@ -10,20 +10,40 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ADV160-Link-0.3
     steps:
-      - name: Download source
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26'
+      - name: Check Xcode
+        run: xcodebuild -version
       - name: Install XcodeGen
         run: brew install xcodegen
-
-      - name: Build IPA
-        run: bash ADV160-Link-0.3/App/build-ipa.sh
-
-      - name: Upload IPA
+      - name: Run protocol and state tests
+        run: bash App/run-tests.sh
+      - name: Configure optional Google API key
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: |
+          python3 - <<'PYCODE'
+          import os, re
+          from pathlib import Path
+          key = os.environ.get("GOOGLE_MAPS_API_KEY", "")
+          if key:
+              if not re.fullmatch(r"[A-Za-z0-9_-]+", key):
+                  raise SystemExit("Google API key has invalid characters")
+              Path("App/Config/GoogleMaps.xcconfig").write_text("GOOGLE_MAPS_API_KEY = " + key + "\n")
+          PYCODE
+      - name: Build unsigned device IPA
+        run: bash App/build-ipa.sh
+      - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
           name: ADV160-Link-unsigned
-          path: ADV160-Link-0.2/App/build/ADV160-Link-0.3-unsigned.ipa
+          path: ADV160-Link-0.3/App/build/ADV160-Link-0.3-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
