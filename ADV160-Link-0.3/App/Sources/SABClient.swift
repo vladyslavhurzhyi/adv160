@@ -64,6 +64,8 @@ final class SABClient: NSObject, ObservableObject {
     @Published var dashPage: DashPage = .music
     @Published var menuOpen = false
     @Published var menuSelection: DashPage = .music
+    private var lastTitleRequest = Date.distantPast
+    private var titleRequestGeneration = 0
     private var volumeObservation: NSKeyValueObservation?
     private var screenRefreshTask: Task<Void, Never>?
     private var screenRetryTask: Task<Void, Never>?
@@ -92,19 +94,25 @@ final class SABClient: NSObject, ObservableObject {
         if menuOpen {
             switch function {
             case .next, .previous:
-                menuSelection = menuSelection == .music ? .navigation : .music
+                let pages = DashPage.allCases
+                let index = pages.firstIndex(of: menuSelection) ?? 0
+                let offset = function == .next ? 1 : pages.count - 1
+                menuSelection = pages[(index + offset) % pages.count]
                 pushScreen()
             case .select: selectDashPage(menuSelection)
             default: break
             }
             return
         }
-        if function == .next || function == .previous {
-            trackGesture.receive(function) { [weak self] action in
-                guard let self, self.phase == .ready else { return }
-                Task { @MainActor in self.performMediaAction(action) }
+        if dashPage == .volume {
+            switch function {
+            case .next: performMediaAction(.volumeUp)
+            case .previous: performMediaAction(.volumeDown)
+            case .select: performMediaAction(.select)
+            default: break
             }
-        } else if function == .select || function == .volumeUp || function == .volumeDown {
+        } else if function == .next || function == .previous || function == .select
+                    || function == .volumeUp || function == .volumeDown {
             performMediaAction(function)
         }
     }
@@ -603,6 +611,9 @@ final class SABClient: NSObject, ObservableObject {
 
     private func stopScreenLoop() {
         awaitingReceipt = nil
+        ride.trackTitle = nil
+        titleRequestGeneration += 1
+        lastTitleRequest = .distantPast
         lastSentScreen = nil
         screenRefreshTask?.cancel()
         screenRetryTask?.cancel()
@@ -610,16 +621,48 @@ final class SABClient: NSObject, ObservableObject {
         screenWriteTask = nil
     }
 
+    /// Bounded best-effort lookup; a denied or missing callback never blocks the buttons.
+    @MainActor
+    private func refreshTrackTitle() {
+        guard phase == .ready, Date().timeIntervalSince(lastTitleRequest) >= 2 else { return }
+        lastTitleRequest = Date()
+        titleRequestGeneration += 1
+        let request = titleRequestGeneration
+        let connection = connectionGeneration
+        MediaControl.fetchTitle { [weak self] title in
+            Task { @MainActor [weak self] in
+                guard let self, self.phase == .ready,
+                      self.connectionGeneration == connection,
+                      self.titleRequestGeneration == request else { return }
+                self.titleRequestGeneration += 1
+                if self.ride.trackTitle != title {
+                    self.ride.trackTitle = title
+                    self.pushScreen()
+                }
+            }
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard let self, self.connectionGeneration == connection,
+                  self.titleRequestGeneration == request else { return }
+            self.titleRequestGeneration += 1
+            if self.ride.trackTitle != nil {
+                self.ride.trackTitle = nil
+                self.pushScreen()
+            }
+        }
+    }
+
     /// Sends the Ride screen when it changed (or every 10 s), one command in flight at a time.
     @MainActor
     func pushScreen(force: Bool = false) {
         ride.refresh()
+        refreshTrackTitle()
         let screen: LiveScreen
         if menuOpen {
             screen = LiveScreen(header: "Menu", line1: menuSelection.rawValue,
                                 line2: "UP/DOWN choose; RIGHT open",
-                                leftAction: nil, rightAction: nil, colors: screenColors,
-                                contentIcon: menuSelection == .music ? 111 : 92)
+                                leftAction: nil, rightAction: nil, colors: screenColors)
         } else {
             screen = ride.rideScreen(colors: screenColors, page: dashPage)
         }
@@ -1021,14 +1064,13 @@ extension SABClient: CBPeripheralDelegate {
             }
             if let function = press.function {
                 if function != .next && function != .previous { trackGesture.cancel() }
-                if menuOpen || (function != .next && function != .previous) {
+                // Suppress repeated notifications while a physical key is held.
                     if let last = lastAction, last.function == function,
                        Date().timeIntervalSince(last.at) < 0.45 {
                         lastAction = (function, Date())
                         return
                     }
-                    lastAction = (function, Date())
-                }
+                lastAction = (function, Date())
                 Task { @MainActor [weak self] in self?.handleDashButton(function) }
             }
             return

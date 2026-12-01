@@ -24,7 +24,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Media volume").font(.headline)
                     SystemVolumeSlider().frame(height: 32)
-                    Text("Tap: track. Hold Next / Previous: volume + / −, one step per hold. Keep the app open for the first test.")
+                    Text("Choose Music or Volume from the handlebar menu. In Volume, tap Up / Down for +5% / −5%. Select plays / pauses in either mode. Keep this screen open for the first test; locked-screen operation is not verified.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding()
@@ -210,6 +210,25 @@ private struct LastPressCard: View {
 }
 
 private struct ButtonMapCard: View {
+    @EnvironmentObject private var client: SABClient
+    private func buttonAction(_ function: ButtonFunction) -> String {
+        if client.menuOpen {
+            switch function {
+            case .next, .previous: return "Choose menu item"
+            case .select: return "Open selected item"
+            default: return function.action
+            }
+        }
+        if client.dashPage == .volume {
+            switch function {
+            case .next: return "Volume +5%"
+            case .previous: return "Volume −5%"
+            default: return function.action
+            }
+        }
+        return function.action
+    }
+
     private let rows: [ButtonFunction] = [.select, .back, .next, .previous, .volumeMute]
 
     var body: some View {
@@ -225,7 +244,7 @@ private struct ButtonMapCard: View {
                             .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         Text(function.label).font(.body.weight(.medium))
                         Spacer()
-                        Text(function.action).font(.subheadline).foregroundStyle(.secondary)
+                        Text(buttonAction(function)).font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -251,8 +270,8 @@ extension ButtonFunction {
         switch self {
         case .select: return "Play / pause · Menu: open"
         case .back: return "Open menu"
-        case .next: return "Tap: next · Hold: volume +"
-        case .previous: return "Tap: previous · Hold: volume −"
+        case .next: return "Tap: next · Volume mode: +5%"
+        case .previous: return "Tap: previous · Volume mode: −5%"
         case .volumeMute: return "Phone screen"
         case .menu: return "Open menu"
         case .volumeUp: return "Volume +5%"
@@ -272,6 +291,7 @@ private struct DashControlsCard: View {
             HStack {
                 Button("Music", systemImage: "music.note") { client.selectDashPage(.music) }
                 Button("Navigation", systemImage: "arrow.triangle.turn.up.right.diamond") { client.selectDashPage(.navigation) }
+                Button("Volume", systemImage: "speaker.wave.2") { client.selectDashPage(.volume) }
                 Button("Menu", systemImage: "line.3.horizontal") { client.openDashMenu() }
             }.buttonStyle(.bordered)
             Toggle("Send to dashboard", isOn: $client.displayEnabled)
@@ -293,7 +313,7 @@ private struct DashControlsCard: View {
                 Button { client.performMediaAction(.next) } label: { Image(systemName: "forward.end.fill") }
                     .accessibilityLabel("Next track")
             }.font(.title2).buttonStyle(.bordered)
-            Text("Back / Menu: open menu. Up / Down: choose. Select: open. In a section: Up / Down changes tracks; hold changes volume.")
+            Text("Back / Menu: open menu. Up / Down: choose Music, Volume or Navigation. Select: open. Music: Up / Down changes tracks. Volume: Up / Down ±5%. Select plays / pauses in either mode. Back / Menu returns to the menu. Do not hold.")
                 .font(.caption).foregroundStyle(.secondary)
         }.padding().background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
     }

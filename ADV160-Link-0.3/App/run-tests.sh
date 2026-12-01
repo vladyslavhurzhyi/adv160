@@ -8,5 +8,5 @@ fi
 TEST_DIR=$(mktemp -d)
 trap 'rm -rf "$TEST_DIR"' EXIT
 xcrun swiftc Sources/SABProtocol.swift Sources/SABCrypto.swift Sources/DashScreen.swift \
-  Sources/DashManeuver.swift Sources/RideState.swift Sources/ReconnectPolicy.swift Tests/main.swift -o "$TEST_DIR/protocol-tests"
+  Sources/MediaControl.swift Sources/DashManeuver.swift Sources/RideState.swift Sources/ReconnectPolicy.swift Tests/main.swift -o "$TEST_DIR/protocol-tests"
 "$TEST_DIR/protocol-tests"

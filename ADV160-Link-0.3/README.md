@@ -1,3 +1,5 @@
+> **ADV160 build 3:** актуальные управление, сборка и ограничения — в [BUILD-START-HERE.md](BUILD-START-HERE.md). Текст ниже относится к исходному проекту.
+
 # ScooterLink: Spotify on your Honda handlebar buttons (RoadSync alternative for iPhone)
 
 [![Featured by Awesome REA](https://raw.githubusercontent.com/reacher-z/Awesome-REA/477658fa73f6860e86cd1fc526657c2efdc25194/assets/featured-by-awesome-rea-inline.svg)](https://awesomerea.org/resources/scooterlink-honda-roadsync-case/)

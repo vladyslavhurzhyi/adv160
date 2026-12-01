@@ -38,13 +38,8 @@ check(a[10] == [2, 11, 0, 2, 0xD6, 0x47, 0x47], "first colour (negative) bytes")
 // Live screen layout (CommandBuilder.f): header + 4 fixed + left + right + content icon + lines.
 let screen = LiveScreen(header: "14:32", line1: "47 km/h", line2: "Playing", leftAction: DashIcon.pause, rightAction: DashIcon.next, colors: .theme)
 let enc2 = [UInt8](screen.encode(requestId: 7))
-var expected: [UInt8] = [1, 7, 14, 5]
-expected.append(contentsOf: "14:32".utf8)
-expected.append(contentsOf: [0, 2, 14, 1, 1, 4, 0, 13, 2, 1, 5, 0, 13, 15, 0, 7])
-expected.append(contentsOf: "47 km/h".utf8)
-expected.append(contentsOf: [0, 7])
-expected.append(contentsOf: "Playing".utf8)
-expected.append(0)
+let expected: [UInt8] = [1, 7, 14, 5] + Array("14:32".utf8) + [0, 2, 14, 1, 1, 4, 0, 13, 2, 1, 5, 0, 13, 15, 0,
+                          7] + Array("47 km/h".utf8) + [0, 7] + Array("Playing".utf8) + [0]
 check(enc2 == expected, "live screen bytes")
 let bare = [UInt8](LiveScreen(header: "Hi", line1: nil, line2: nil, leftAction: nil, rightAction: nil, colors: .theme).encode(requestId: 1))
 check(bare == [1, 1, 14, 2, 72, 105, 0, 2, 14, 0, 0, 15, 0, 0, 0], "live screen without actions/lines")
@@ -72,6 +67,14 @@ ride.navigationScreen = nav
 ride.navigationUpdatedAt = Date()
 check(ride.rideScreen(colors: .theme, page: .navigation) == nav, "navigation page shows active route")
 check(ride.rideScreen(colors: .theme, page: .music).header == "Music", "music page does not get replaced by route updates")
+check(ride.rideScreen(colors: .theme, page: .music).line1 == "Track title unavailable", "missing metadata has explicit fallback")
+ride.trackTitle = "My track"
+let musicScreen = ride.rideScreen(colors: .theme, page: .music)
+check(musicScreen.line1 == "My track", "music screen shows the track title")
+check(musicScreen.contentIcon == 0 && musicScreen.leftAction == nil && musicScreen.rightAction == nil, "music compatibility screen has no icons")
+check(ride.rideScreen(colors: .theme, page: .volume).line1 == "Volume 0%", "volume page remains separate from track title")
+check(DashPage.allCases == [.music, .volume, .navigation], "menu offers both music and volume")
+ride.trackTitle = nil
 ride.showFeedback("Volume change requested")
 check(ride.rideScreen(colors: .theme, page: .navigation).header.contains("Vol"), "temporary volume in navigation header")
 check(ride.rideScreen(colors: .theme, page: .navigation).contentIcon == 44, "volume never hides turn arrow")
