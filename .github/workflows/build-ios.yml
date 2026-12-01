@@ -18,12 +18,12 @@ jobs:
         run: brew install xcodegen
 
       - name: Build IPA
-        run: bash ADV160-Link-0.2/App/build-ipa.sh
+        run: bash ADV160-Link-0.3/App/build-ipa.sh
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: ADV160-Link-unsigned
-          path: ADV160-Link-0.2/App/build/ADV160-Link-0.2-unsigned.ipa
+          path: ADV160-Link-0.2/App/build/ADV160-Link-0.3-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
