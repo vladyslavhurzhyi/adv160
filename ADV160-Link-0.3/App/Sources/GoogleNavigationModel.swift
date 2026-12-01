@@ -45,7 +45,7 @@ final class GoogleNavigationModel: NSObject, ObservableObject, GMSNavigatorListe
             guard let self, accepted else { return }
             map.isNavigationEnabled = true
             map.travelMode = .driving
-            map.navigator?.addListener(self)
+            map.navigator?.add(self)
             map.navigator?.sendsBackgroundNotifications = true
             self.ready = map.navigator != nil
             self.locationManager.requestWhenInUseAuthorization()
@@ -128,7 +128,7 @@ final class GoogleNavigationModel: NSObject, ObservableObject, GMSNavigatorListe
         onScreen?(nil)
     }
 
-    func navigator(_ navigator: GMSNavigator, didUpdateNavInfo navInfo: GMSNavigationNavInfo) {
+    func navigator(_ navigator: GMSNavigator, didUpdate navInfo: GMSNavigationNavInfo) {
         guard active else { return }
         switch navInfo.navState {
         case .enroute:
@@ -144,6 +144,7 @@ final class GoogleNavigationModel: NSObject, ObservableObject, GMSNavigatorListe
             active = false
             message = "Navigation ended"
             onScreen?(nil)
+        case .unknown: publishStatus("Waiting for guidance")
         @unknown default: publishStatus("Waiting for guidance")
         }
     }
