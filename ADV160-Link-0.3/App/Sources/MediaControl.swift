@@ -18,18 +18,11 @@ enum MediaControl {
 
     private static let sendCommand = symbol("MRMediaRemoteSendCommand", as: SendCommand.self)
 
-    // Best-effort private API, like transport controls above. iOS may return no metadata.
-    private typealias NowPlayingCallback = @convention(block) (CFDictionary?) -> Void
-    private typealias GetNowPlaying = @convention(c) (DispatchQueue, NowPlayingCallback) -> Void
-    private static let getNowPlaying = symbol("MRMediaRemoteGetNowPlayingInfo", as: GetNowPlaying.self)
-
+    // Diagnostic connection-crash mitigation: do not call the private metadata API.
+    // Re-enable only after a device crash report identifies the failing code path.
+    // Transport commands remain lazy and are called only by explicit button actions.
     static func fetchTitle(_ completion: @escaping (String?) -> Void) {
-        guard let getNowPlaying else { completion(nil); return }
-        getNowPlaying(.main) { info in
-            let title = (info as? [String: Any])?["kMRMediaRemoteNowPlayingInfoTitle"] as? String
-            let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines)
-            completion(trimmed?.isEmpty == false ? trimmed : nil)
-        }
+        completion(nil)
     }
 
     @discardableResult
