@@ -1,11 +1,11 @@
-Build 4 source package — 2026-12-23
-PASS: tree-sitter Swift syntax parsing, all 16 Swift files, 0 syntax errors.
+ADV160 Link 0.3 build 5 — checks on Linux, 2026-12-23
+PASS: tree-sitter Swift syntax parse, 17 Swift files (not Swift type checking).
 PASS: YAML parsing of project.yml and GitHub workflow.
-PASS: asset catalog JSON and referenced image files exist.
-PASS: bash -n for all 3 shell scripts.
+PASS: bash -n for run-tests.sh, build-ipa.sh, install-device.sh.
 PASS: git diff --check.
-PASS: allowlisted archive excludes .git, local signing/API configs and build outputs.
-PASS: packaged files scanned for common credential patterns (not an exhaustive secret audit).
-NOT RUN: Swift type checking, native tests, Xcode iOS build (tools unavailable on Linux).
-NOT VERIFIED: iPhone UI, dashboard appearance, Bluetooth reconnection, media metadata.
-Full build verification: run bundled GitHub Actions workflow on macOS.
+Added native regression cases: menu selection/black header; .4-second rider cadence;
+.2-second volume cadence; near-duplicate filtering. Existing direction/volume tests retained.
+NOT RUN: native Swift regression suite (swiftc and Apple frameworks unavailable).
+NOT RUN: Xcode device compile, signing, IPA installation.
+NOT RUN: physical dashboard colors/buttons, Bluetooth recovery, locked-screen volume.
+ZIP CRC/file hashes verified during packaging; no signing files or credentials included.

@@ -126,7 +126,17 @@ check(!VolumeStep.isFresh(receivedAt: .nan, now: 10), "invalid press timestamp r
 var volumeGate = ButtonRepeatGate()
 let burstTimes: [TimeInterval] = [0, 0.2, 0.4, 0.6, 0.8, 1, 1.2]
 let acceptedVolume = burstTimes.map { volumeGate.accept(.previous, volumePage: true, menuOpen: false, now: $0) }
-check(acceptedVolume == [true, false, false, true, false, false, true], "volume keeps responding during repeated presses")
+check(acceptedVolume == [true, true, true, true, true, true, true], "volume keeps responding at 0.2-second intervals")
+var loggedCadenceGate = ButtonRepeatGate()
+check([0.0, 0.4, 0.8, 1.2, 1.6].allSatisfy {
+    loggedCadenceGate.accept(.next, volumePage: true, menuOpen: false, now: $0)
+}, "all volume presses at the rider's logged 0.4-second cadence are accepted")
+var duplicateGate = ButtonRepeatGate()
+check(duplicateGate.accept(.next, volumePage: true, menuOpen: false, now: 0), "first volume press accepted")
+check(!duplicateGate.accept(.next, volumePage: true, menuOpen: false, now: 0.05), "near duplicate filtered")
+let menuScreen = LiveScreen.menu(musicSelected: false)
+check(menuScreen.line1 == "  Music" && menuScreen.line2 == "> Volume", "menu shows both items and selection")
+check(menuScreen.encode(requestId: 2)[2] == DashColor.black, "menu packet uses black header, not orange")
 var trackGate = ButtonRepeatGate()
 let acceptedTrack = burstTimes.map { trackGate.accept(.previous, volumePage: false, menuOpen: false, now: $0) }
 check(acceptedTrack == [true, false, false, false, false, false, false], "track hold does not skip multiple tracks")

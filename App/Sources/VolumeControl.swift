@@ -42,6 +42,12 @@ enum VolumeControl {
                 completion("Volume unconfirmed: stale press or changed app/route/control; press again")
                 return
             }
+            // A BLE event can wake the app while locked. Request only enough
+            // background time to finish this press; iOS still controls slider access.
+            let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Handlebar volume", expirationHandler: nil)
+            defer {
+                if backgroundTask != .invalid { UIApplication.shared.endBackgroundTask(backgroundTask) }
+            }
             completion(await apply(delta))
         }
     }

@@ -152,7 +152,7 @@ struct DevicesView: View {
             }
             Section("Connection profile") {
                 Toggle("Experimental: setup before authentication", isOn: $client.setupBeforeSecurity)
-                    .disabled(client.phase == .connecting || client.phase == .securing || client.phase == .assigning || client.phase == .ready)
+                    .disabled(client.phase == .connecting || client.phase == .discovering || client.phase == .securing || client.phase == .assigning || client.phase == .ready)
                 Text("Based on an older Android RoadSync analysis, not verified on ADV160. Authentication remains required. Applies on the next connection.")
                     .font(.caption).foregroundStyle(.secondary)
                 Text(client.vehicleSummary).font(.caption).textSelection(.enabled)

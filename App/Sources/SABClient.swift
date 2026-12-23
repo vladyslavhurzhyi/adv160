@@ -33,6 +33,7 @@ final class SABClient: NSObject, ObservableObject {
         case idle = "Not connected"
         case scanning = "Scanning…"
         case connecting = "Connecting…"
+        case discovering = "Discovering services…"
         case securing = "Pairing (security)…"
         case assigning = "Setting up buttons…"
         case ready = "Ready: press handlebar buttons"
@@ -162,7 +163,10 @@ final class SABClient: NSObject, ObservableObject {
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
     private var characteristics: [CBUUID: CBCharacteristic] = [:]
-    private var pendingServices = 0
+    private var pendingServices = Set<CBUUID>()
+    private var restoredConnectionPending = false
+    private var discoveryFailures = 0
+    private var discoveryRecoveryPaused = false
 
     // Continuations for the async GATT helpers; each slot holds one outstanding request.
     private var readWaiters: [CBUUID: CheckedContinuation<Data, Error>] = [:]
@@ -277,7 +281,10 @@ final class SABClient: NSObject, ObservableObject {
         if peripheral?.identifier == device.id,
            peripheral?.state == .connecting || peripheral?.state == .connected { return }
         reconnectTask?.cancel()
-        if !automatic { reconnectAttempt = 0; retryBlockedByPairing = false }
+        if !automatic {
+            reconnectAttempt = 0; retryBlockedByPairing = false
+            discoveryFailures = 0; discoveryRecoveryPaused = false
+        }
         connectionGeneration += 1
         flow?.cancel()
         failAllWaiters(CancellationError())
@@ -289,7 +296,7 @@ final class SABClient: NSObject, ObservableObject {
         phase = .connecting
         note("Connecting to \(device.name)…")
         if device.peripheral.state == .connected {
-            flow = Task { @MainActor in await self.runFlow(device.peripheral) }
+            startSetup(device.peripheral)
             return
         }
         central.connect(device.peripheral)
@@ -310,7 +317,7 @@ final class SABClient: NSObject, ObservableObject {
     /// otherwise leaves a pending connect (iOS completes it when the ignition comes on,
     /// even with the app in the background). Without a remembered scooter, scans for one.
     func autoConnect() {
-        guard !userDisconnected, !retryBlockedByPairing, central.state == .poweredOn, peripheral?.state != .connected, peripheral?.state != .connecting else { return }
+        guard !userDisconnected, !retryBlockedByPairing, !discoveryRecoveryPaused, central.state == .poweredOn, peripheral?.state != .connected, peripheral?.state != .connecting else { return }
         let savedID = UserDefaults.standard.string(forKey: Self.lastDeviceKey)
         if let p = central.retrieveConnectedPeripherals(withServices: SAB.customServices)
             .first(where: { $0.identifier.uuidString == savedID }) {
@@ -330,6 +337,8 @@ final class SABClient: NSObject, ObservableObject {
     func reconnectLast() {
         userDisconnected = false
         retryBlockedByPairing = false
+        discoveryFailures = 0
+        discoveryRecoveryPaused = false
         reconnectAttempt = 0
         reconnectTask?.cancel()
         if let current = peripheral, current.state == .connected, isVerifiedTarget(current) {
@@ -402,23 +411,34 @@ final class SABClient: NSObject, ObservableObject {
     var logText: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss.SSS"
-        return log.map { "\(formatter.string(from: $0.time)) \($0.isError ? "!! " : "")\($0.text)" }.joined(separator: "\n")
+        return AppVersion.label + "\n" + log.map { "\(formatter.string(from: $0.time)) \($0.isError ? "!! " : "")\($0.text)" }.joined(separator: "\n")
     }
 
     // MARK: Connection flow
+
+    private func startSetup(_ p: CBPeripheral) {
+        guard central.state == .poweredOn, self.peripheral === p else { return }
+        connectionGeneration += 1
+        flow?.cancel()
+        failAllWaiters(CancellationError())
+        p.delegate = self
+        flow = Task { @MainActor in await self.runFlow(p) }
+    }
 
     @MainActor
     private func runFlow(_ p: CBPeripheral) async {
         guard !Task.isCancelled, self.peripheral === p else { return }
         let generation = connectionGeneration
         beginSetupTime()
-        note("ADV160 Link 0.3: discovering actual RoadSync services")
+        phase = .discovering
+        note("\(AppVersion.label): discovering actual RoadSync services")
         let setupFirst = setupBeforeSecurity
         displayCapability = nil
         vehicleSummary = "Reading vehicle capabilities"
         notificationBuffer = [:]
         do {
             try await discoverEverything(p)
+            discoveryFailures = 0
             await readVehicleInfo(p)
             try Task.checkCancellation()
             if setupFirst {
@@ -450,6 +470,14 @@ final class SABClient: NSObject, ObservableObject {
             if generation == connectionGeneration { endSetupTime() }
         } catch {
             guard generation == connectionGeneration, !Task.isCancelled else { return }
+            if phase == .discovering {
+                discoveryFailures += 1
+                discoveryRecoveryPaused = discoveryFailures >= 3
+                note("Service discovery failed (\(discoveryFailures)/3). iOS transport connection is not a ready dashboard connection.", error: true)
+                if discoveryRecoveryPaused {
+                    note("Automatic retry paused after 3 discovery failures. Check ignition and Honda pairing in Settings; tap Reconnect for a fresh attempt. No keys or pairing were deleted.", error: true)
+                }
+            }
             phase = .failed
             note("Stopped: \(error)", error: true)
             checkPairingFailure(error)
@@ -477,6 +505,7 @@ final class SABClient: NSObject, ObservableObject {
     @MainActor
     private func discoverEverything(_ p: CBPeripheral) async throws {
         characteristics = [:]
+        pendingServices = []
         try await withTimeout(20, "service discovery") {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
                 self.discoveryWaiter = c
@@ -655,9 +684,7 @@ final class SABClient: NSObject, ObservableObject {
         refreshTrackTitle()
         let screen: LiveScreen
         if menuOpen {
-            screen = LiveScreen(header: "Menu", line1: menuSelection.rawValue,
-                                line2: "RIGHT: OK",
-                                leftAction: nil, rightAction: nil, colors: screenColors)
+            screen = LiveScreen.menu(musicSelected: menuSelection == .music, colors: screenColors)
         } else {
             screen = ride.rideScreen(colors: screenColors, page: dashPage)
         }
@@ -841,6 +868,7 @@ final class SABClient: NSObject, ObservableObject {
         notificationWaiters.values.forEach { $0.resume(throwing: error) }
         discoveryWaiter?.resume(throwing: error)
         readWaiters = [:]; writeWaiters = [:]; notifyStateWaiters = [:]; notificationWaiters = [:]; discoveryWaiter = nil
+        pendingServices = []
     }
 
     private func isVerifiedTarget(_ p: CBPeripheral) -> Bool {
@@ -855,6 +883,7 @@ final class SABClient: NSObject, ObservableObject {
 
     private func scheduleReconnect(_ p: CBPeripheral, wasReady: Bool = false) {
         reconnectTask?.cancel()
+        guard !discoveryRecoveryPaused else { return }
         guard let delay = ReconnectPolicy.delay(verified: isVerifiedTarget(p), userStopped: userDisconnected,
                 pairingLost: retryBlockedByPairing, attempts: reconnectAttempt, wasReady: wasReady) else {
             if !userDisconnected {
@@ -911,7 +940,13 @@ extension SABClient: CBCentralManagerDelegate {
         switch central.state {
         case .poweredOn:
             note("Bluetooth on")
-            autoConnect()
+            if restoredConnectionPending, let p = peripheral, p.state == .connected {
+                restoredConnectionPending = false
+                startSetup(p)
+            } else {
+                restoredConnectionPending = false
+                autoConnect()
+            }
         case .unauthorized: note("Bluetooth permission denied. Allow it in Settings → ScooterLink.", error: true)
         case .poweredOff: note("Bluetooth is off", error: true)
         default: note("Bluetooth state \(central.state.rawValue)")
@@ -924,8 +959,10 @@ extension SABClient: CBCentralManagerDelegate {
         restored.delegate = self
         connectedName = restored.name
         note("Relaunched by iOS for the scooter (\(restored.state == .connected ? "connected" : "pending"))")
-        if restored.state == .connected {
-            flow = Task { @MainActor in await self.runFlow(restored) }
+        restoredConnectionPending = true
+        if central.state == .poweredOn, restored.state == .connected {
+            restoredConnectionPending = false
+            startSetup(restored)
         }
     }
 
@@ -961,8 +998,7 @@ extension SABClient: CBCentralManagerDelegate {
         }
         connectionTimer?.invalidate()
         note("Connected (MTU for writes: \(peripheral.maximumWriteValueLength(for: .withResponse)) bytes)")
-        flow?.cancel()
-        flow = Task { @MainActor in await self.runFlow(peripheral) }
+        startSetup(peripheral)
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
@@ -1014,18 +1050,26 @@ extension SABClient: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard self.peripheral === peripheral, discoveryWaiter != nil else { return }
         if let error { discoveryWaiter?.resume(throwing: error); discoveryWaiter = nil; return }
-        let services = peripheral.services ?? []
-        pendingServices = services.count
+        let allowed = SAB.customServices + [CBUUID(string: "180A"), CBUUID(string: "180F")]
+        let services = (peripheral.services ?? []).filter { allowed.contains($0.uuid) }
+        pendingServices = Set(services.map { $0.uuid })
+        note("Discovered \(services.count) relevant services; discovering characteristics")
         if services.isEmpty { discoveryWaiter?.resume(); discoveryWaiter = nil }
         for service in services { peripheral.discoverCharacteristics(nil, for: service) }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         guard self.peripheral === peripheral else { return }
-        if let error { note("Characteristics of \(SAB.name(of: service.uuid)) failed: \(error.localizedDescription)", error: true) }
-        guard discoveryWaiter != nil, pendingServices > 0 else { return }
-        pendingServices -= 1
-        if pendingServices == 0 { discoveryWaiter?.resume(); discoveryWaiter = nil }
+        guard discoveryWaiter != nil, pendingServices.remove(service.uuid) != nil else { return }
+        if let error {
+            note("Characteristics of \(SAB.name(of: service.uuid)) failed: \(error.localizedDescription)", error: true)
+            discoveryWaiter?.resume(throwing: error)
+            discoveryWaiter = nil
+            pendingServices = []
+            return
+        }
+        note("Characteristics ready: \(SAB.name(of: service.uuid)); remaining=\(pendingServices.count)")
+        if pendingServices.isEmpty { discoveryWaiter?.resume(); discoveryWaiter = nil }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {

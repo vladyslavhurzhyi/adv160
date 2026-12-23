@@ -18,6 +18,9 @@ struct HomeView: View {
                 DashControlsCard()
                 LastPressCard()
                 ButtonMapCard()
+                Text(AppVersion.label)
+                    .font(.caption.monospaced()).foregroundStyle(.secondary)
+                    .textSelection(.enabled)
                 Text("First connection: open Find my ADV160 and select your scooter. Automatic reconnect is enabled only after successful setup.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -59,6 +62,8 @@ extension SABClient {
             return .init(title: "Waiting for your scooter", detail: "Turn the ignition on", symbol: "key.horizontal.fill", tone: .waiting)
         case .scanning:
             return .init(title: "Looking for your scooter", detail: "Keep the phone close to the bike", symbol: "dot.radiowaves.left.and.right", tone: .working)
+        case .discovering:
+            return .init(title: "Setting up connection…", detail: "Discovering dashboard services", symbol: "link", tone: .working)
         case .connecting:
             return .init(title: "Connecting…", detail: connectedName ?? "Honda BTU", symbol: "link", tone: .working)
         case .securing, .assigning:
@@ -350,7 +355,7 @@ private struct DashControlsCard: View {
             }.font(.title2).buttonStyle(.bordered)
             }
             DisclosureGroup("Handlebar controls help") {
-                Text("Back / Menu: open menu. Up / Down: choose Music or Volume. Select: open. Music: Up / Down changes tracks. Volume: Up / Down ±5%. Select plays / pauses in either mode. Back / Menu returns to the menu. Do not hold.")
+                Text("Back / Menu: open menu. Up / Down: choose Music or Volume. Select: open. Music: Up / Down changes tracks. Volume: Up +5%, Down −5%. Select plays / pauses in either mode. Back / Menu returns to the menu. Do not hold.")
                     .font(.caption).foregroundStyle(.secondary)
                     .padding(.top, 8)
             }

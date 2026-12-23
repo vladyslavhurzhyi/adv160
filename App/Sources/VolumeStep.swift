@@ -41,7 +41,7 @@ struct ButtonRepeatGate {
         let action = menuOpen ? nil : DashButtonRouting.mediaAction(function, volumePage: volumePage)
         let volume = action == .volumeUp || action == .volumeDown
         if let previous = last, previous.function == function,
-           now >= previous.at, now - previous.at < 0.45 {
+           now >= previous.at, now - previous.at < (volume ? 0.18 : 0.45) {
             if !volume { last = (function, now) }
             return false
         }

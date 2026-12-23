@@ -86,6 +86,12 @@ struct LiveScreen: Equatable {
     var colors: ScreenColors
     var contentIcon: UInt8 = DashIcon.none
 
+    static func menu(musicSelected: Bool, colors: ScreenColors = .theme) -> LiveScreen {
+        LiveScreen(header: "Menu", line1: musicSelected ? "> Music" : "  Music",
+                   line2: musicSelected ? "  Volume" : "> Volume",
+                   leftAction: nil, rightAction: nil, colors: colors)
+    }
+
     static let maxText = 30
 
     /// Conservative text budget based on the small panel in the bike photos.
