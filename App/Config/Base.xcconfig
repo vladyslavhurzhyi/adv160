@@ -1,0 +1,12 @@
+// Defaults for anyone building ScooterLink. Put your own team and bundle ID in
+// Config/Signing.xcconfig (git-ignored; copy Signing.example.xcconfig).
+PRODUCT_BUNDLE_IDENTIFIER = com.vldlla.adv160link
+DEVELOPMENT_TEAM =
+// Built-in moped icon. Set this to AppIcon in Signing.xcconfig to use your own
+// App/Sources/Assets.xcassets/AppIcon (e.g. a photo of your bike).
+ASSETCATALOG_COMPILER_APPICON_NAME = DefaultAppIcon
+#include? "Signing.xcconfig"
+
+// Local Google key; never committed. Restrict it to this iOS bundle ID.
+GOOGLE_MAPS_API_KEY =
+#include? "GoogleMaps.xcconfig"

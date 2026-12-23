@@ -1,0 +1,6 @@
+ADV160 Link 0.4 build 6 — checks on Linux, 2026-12-23
+PASS: tree-sitter Swift syntax parse, all files in App/Sources and App/Tests (no ERROR/MISSING nodes).
+NOT RUN: Swift type checking / native regression suite (no swiftc here; runs in GitHub Actions).
+NOT RUN: Xcode device compile, signing, IPA installation, scooter hardware.
+Added regression cases: swap switch (volume, tracks, explicit keys), menu row colours,
+song/artist lines, artist-only fallback, volume bar, unbounded slow reconnect for a known scooter.
