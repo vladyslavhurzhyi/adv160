@@ -1,0 +1,11 @@
+Build 4 source package — 2026-12-23
+PASS: tree-sitter Swift syntax parsing, all 16 Swift files, 0 syntax errors.
+PASS: YAML parsing of project.yml and GitHub workflow.
+PASS: asset catalog JSON and referenced image files exist.
+PASS: bash -n for all 3 shell scripts.
+PASS: git diff --check.
+PASS: allowlisted archive excludes .git, local signing/API configs and build outputs.
+PASS: packaged files scanned for common credential patterns (not an exhaustive secret audit).
+NOT RUN: Swift type checking, native tests, Xcode iOS build (tools unavailable on Linux).
+NOT VERIFIED: iPhone UI, dashboard appearance, Bluetooth reconnection, media metadata.
+Full build verification: run bundled GitHub Actions workflow on macOS.

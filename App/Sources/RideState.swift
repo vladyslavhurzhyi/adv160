@@ -6,6 +6,9 @@ enum DashPage: String, CaseIterable {
     case music = "Music"
     case volume = "Volume"
     case navigation = "Navigation"
+
+    // Navigation stays implemented but is hidden until it is ready for riding.
+    static let availablePages: [DashPage] = [.music, .volume]
 }
 
 final class RideState: ObservableObject {
@@ -46,9 +49,10 @@ final class RideState: ObservableObject {
             if Date() < feedbackUntil { screen.header += " Vol \(volumePercent)%" }
             return screen
         }
+        let title = LiveScreen.titleLines(trackTitle)
         return LiveScreen(header: "Music",
-                   line1: trackTitle ?? "No title",
-                   line2: Date() < feedbackUntil ? feedback : "UP/DOWN",
+                   line1: title.0,
+                   line2: Date() < feedbackUntil ? feedback : title.1,
                    leftAction: nil,
                    rightAction: nil,
                    colors: colors)

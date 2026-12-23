@@ -94,7 +94,7 @@ final class SABClient: NSObject, ObservableObject {
         if menuOpen {
             switch function {
             case .next, .previous:
-                let pages = DashPage.allCases
+                let pages = DashPage.availablePages
                 let index = pages.firstIndex(of: menuSelection) ?? 0
                 let offset = function == .next ? 1 : pages.count - 1
                 menuSelection = pages[(index + offset) % pages.count]
@@ -123,7 +123,7 @@ final class SABClient: NSObject, ObservableObject {
             self?.note("   ↳ \(result)")
             let feedback: String
             if result.contains("unconfirmed") {
-                feedback = "Check phone"
+                feedback = "See phone"
             } else if result.contains("unavailable") || result.contains("not available") || result.contains("REFUSED") {
                 feedback = "No control"
             } else {
@@ -198,7 +198,7 @@ final class SABClient: NSObject, ObservableObject {
         volumeObservation = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new]) { [weak self] _, _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.ride.showFeedback("Volume changed")
+                self.ride.showFeedback("Volume")
                 self.pushScreen()
                 self.scheduleMediaRefresh()
             }

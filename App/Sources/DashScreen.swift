@@ -71,7 +71,7 @@ struct Theme: Equatable {
 /// The three colour slots a screen is drawn with.
 struct ScreenColors: Equatable {
     var main: UInt8, dark: UInt8, light: UInt8
-    /// The orange family, which carries the user's theme RGB.
+    /// Neutral background for the small dashboard panel; no bright enclosing box.
     static let theme = ScreenColors(main: DashColor.black, dark: DashColor.black, light: DashColor.black)
 }
 
@@ -87,6 +87,19 @@ struct LiveScreen: Equatable {
     var contentIcon: UInt8 = DashIcon.none
 
     static let maxText = 30
+
+    /// Conservative text budget based on the small panel in the bike photos.
+    /// This is separate from the protocol's 30-byte limit; verify font fit on hardware.
+    static func titleLines(_ title: String?) -> (String, String?) {
+        let ascii = String(bytes: clean(title ?? ""), encoding: .utf8) ?? ""
+        let trimmed = ascii.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return ("No title", nil) }
+        let first = String(trimmed.prefix(10))
+        let rest = String(trimmed.dropFirst(10)).trimmingCharacters(in: .whitespaces)
+        guard !rest.isEmpty else { return (first, nil) }
+        let second = rest.count > 10 ? String(rest.prefix(7)) + "..." : rest
+        return (first, second)
+    }
 
     /// The dash font is basic; keep to printable ASCII-ish text and the 30-character limit.
     static func clean(_ text: String) -> [UInt8] {

@@ -16,9 +16,6 @@ struct HomeView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 DashControlsCard()
-                NavigationLink { GoogleNavigationView() } label: {
-                    Label("Google Maps navigation", systemImage: "map.fill")
-                }.buttonStyle(.borderedProminent)
                 LastPressCard()
                 ButtonMapCard()
                 Text("First connection: open Find my ADV160 and select your scooter. Automatic reconnect is enabled only after successful setup.")
@@ -96,7 +93,7 @@ private struct HeroCard: View {
         let status = client.status
         VStack(spacing: 18) {
             BikeImage()
-                .frame(height: 220)
+                .frame(height: 150)
                 .frame(maxWidth: .infinity)
                 .clipped()
                 .overlay(alignment: .bottom) {
@@ -111,7 +108,7 @@ private struct HeroCard: View {
                     .padding(16)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .shadow(color: status.color.opacity(0.45), radius: 24, y: 8)
+                .shadow(color: status.color.opacity(0.18), radius: 12, y: 4)
 
             HStack(spacing: 14) {
                 ZStack {
@@ -157,7 +154,7 @@ private struct BikeImage: View {
             ZStack {
                 LinearGradient(colors: [Color(white: 0.78), Color(white: 0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 Image(systemName: "moped.fill")
-                    .font(.system(size: 120, weight: .light))
+                    .font(.system(size: 80, weight: .light))
                     .foregroundStyle(.white.opacity(0.9))
                     .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
                     .offset(y: -16)
@@ -278,23 +275,44 @@ extension ButtonFunction {
 
 private struct DashControlsCard: View {
     @EnvironmentObject private var client: SABClient
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private func modeButton(_ title: String, symbol: String, selected: Bool,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).frame(width: 22)
+                Text(title).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if selected { Image(systemName: "checkmark").font(.caption.bold()) }
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .foregroundStyle(selected ? Color.black : Color.orange)
+            .background(selected ? Color.orange : Color.orange.opacity(0.12),
+                        in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Dashboard").font(.headline)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                Button("Music", systemImage: "music.note") { client.selectDashPage(.music) }
-                Button("Navigation", systemImage: "arrow.triangle.turn.up.right.diamond") { client.selectDashPage(.navigation) }
-                Button("Volume", systemImage: "speaker.wave.2") { client.selectDashPage(.volume) }
-                Button("Menu", systemImage: "line.3.horizontal") { client.openDashMenu() }
-            }.buttonStyle(.bordered)
-                .font(.subheadline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Dashboard").font(.title3.bold())
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10),
+                                     count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
+                modeButton("Music", symbol: "music.note", selected: !client.menuOpen && client.dashPage == .music) { client.selectDashPage(.music) }
+                modeButton("Volume", symbol: "speaker.wave.2", selected: !client.menuOpen && client.dashPage == .volume) { client.selectDashPage(.volume) }
+                modeButton("Menu", symbol: "line.3.horizontal", selected: client.menuOpen) { client.openDashMenu() }
+            }
+            Divider()
             Toggle("Send to dashboard", isOn: $client.displayEnabled)
                 .onChange(of: client.displayEnabled) { _, enabled in
                     if enabled { client.enableDisplay() }
                 }
             Text("Selected: \(client.menuOpen ? "Menu" : client.dashPage.rawValue)")
+                .font(.subheadline).foregroundStyle(.secondary)
             if let screen = client.dashScreen {
                 Text(screen.header).font(.headline)
                 Text(screen.line1 ?? "")
@@ -311,7 +329,7 @@ private struct DashControlsCard: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if client.dashPage == .volume && !client.menuOpen {
-                HStack(spacing: 28) {
+                HStack(spacing: 12) {
                     Button { client.performMediaAction(.volumeDown) } label: {
                         Label("−5%", systemImage: "speaker.minus.fill")
                     }.accessibilityLabel("Decrease volume")
@@ -322,17 +340,22 @@ private struct DashControlsCard: View {
                 Text("Step buttons are experimental; verify the sound level. If they do not work, use the slider.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-            HStack(spacing: 28) {
-                Button { client.performMediaAction(.previous) } label: { Image(systemName: "backward.end.fill") }
+            HStack(spacing: 12) {
+                Button { client.performMediaAction(.previous) } label: { Image(systemName: "backward.end.fill").frame(maxWidth: .infinity, minHeight: 44) }
                     .accessibilityLabel("Previous track")
-                Button { client.performMediaAction(.select) } label: { Image(systemName: "playpause.fill") }
+                Button { client.performMediaAction(.select) } label: { Image(systemName: "playpause.fill").frame(maxWidth: .infinity, minHeight: 44) }
                     .accessibilityLabel("Play or pause")
-                Button { client.performMediaAction(.next) } label: { Image(systemName: "forward.end.fill") }
+                Button { client.performMediaAction(.next) } label: { Image(systemName: "forward.end.fill").frame(maxWidth: .infinity, minHeight: 44) }
                     .accessibilityLabel("Next track")
             }.font(.title2).buttonStyle(.bordered)
             }
-            Text("Back / Menu: open menu. Up / Down: choose Music, Volume or Navigation. Select: open. Music: Up / Down changes tracks. Volume: Up / Down ±5%. Select plays / pauses in either mode. Back / Menu returns to the menu. Do not hold.")
-                .font(.caption).foregroundStyle(.secondary)
+            DisclosureGroup("Handlebar controls help") {
+                Text("Back / Menu: open menu. Up / Down: choose Music or Volume. Select: open. Music: Up / Down changes tracks. Volume: Up / Down ±5%. Select plays / pauses in either mode. Back / Menu returns to the menu. Do not hold.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.top, 8)
+            }
+            .font(.subheadline)
+
         }.padding().background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
     }
 }
